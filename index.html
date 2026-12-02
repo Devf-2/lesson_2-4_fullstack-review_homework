@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Запись на сеансы веб-мастерской</title>
+</head>
+<body>
+  <main>
+    <header><img id="logo" alt="" width="48" height="48">
+      <div><p class="eyebrow">Веб-мастерская · день открытых дверей</p><h1>Запись на сеансы</h1></div></header>
+
+    <section class="slots" aria-label="Свободные места">
+      <p>Утро · мест <span id="capacity-morning"></span><strong>свободно: <span id="free-morning">—</span></strong></p>
+      <p>Вечер · мест <span id="capacity-evening"></span><strong>свободно: <span id="free-evening">—</span></strong></p>
+    </section>
+
+    <form id="form" class="panel" novalidate>
+      <h2>Новая заявка</h2>
+      <label>Имя<input name="name" autocomplete="name" placeholder="Имя участника"></label>
+      <label>Участников<input name="seats" type="number" min="1" max="4" step="1" value="1"></label>
+      <label>Сеанс<select name="slot">
+        <option value="morning">Утро</option>
+        <option value="evening">Вечер</option>
+      </select></label>
+      <button id="submit" type="submit">Записаться</button>
+    </form>
+
+    <div class="toolbar"><button id="refresh" type="button">Обновить список</button>
+      <p id="message" role="status" aria-live="polite"></p></div>
+    <div id="list"></div>
+  </main>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
