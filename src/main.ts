@@ -1,8 +1,9 @@
 import './style.css';
 import logoUrl from './workshop.svg';
-import type { Booking } from '../shared/booking.ts';
-import { SLOT_CAPACITY } from '../shared/slots.ts';
-import { getBookings } from './api.ts';
+import type { Booking, BookingInput } from '../shared/booking.ts';
+import { SLOT_CAPACITY, MAX_SEATS_PER_BOOKING } from '../shared/slots.ts';
+import { getFreeSeats } from '../shared/availability.ts';
+import { getBookings, createBooking, cancelBooking } from './api.ts';
 import { BookingCard } from './components/booking-card.ts';
 
 function find<T extends Element>(selector: string): T {
@@ -44,8 +45,8 @@ function render(): void {
     list.append(card);
   }
   // HW-Б1: покажите свободные места обоих сеансов через shared/availability.ts.
-  freeMorning.textContent = '—';
-  freeEvening.textContent = '—';
+  freeMorning.textContent = String(getFreeSeats(bookings, 'morning'));
+  freeEvening.textContent = String(getFreeSeats(bookings, 'evening'));
 }
 
 function setBusy(value: boolean): void {
@@ -71,18 +72,110 @@ async function loadBookings(): Promise<void> {
 
 // HW-Б4: прочитать форму, отправить POST, обновить список и форму.
 async function submitBooking(): Promise<void> {
-  show('Создание заявки ещё не подключено. Требования — в assignment.md.', true);
+  if (busy) return;
+
+  setBusy(true);
+
+  try {
+    const data = new FormData(form);
+    const name = data.get('name');
+    const seatsText = data.get('seats');
+    const slot = data.get('slot');
+
+    if (typeof name !== 'string' || name.trim().length === 0) {
+      throw new Error('Введите непустое имя.');
+    }
+
+    if (typeof seatsText !== 'string') {
+      throw new Error('Укажите число участников.');
+    }
+
+    const seats = Number(seatsText);
+
+    if (
+      !Number.isInteger(seats)
+      || seats < 1
+      || seats > MAX_SEATS_PER_BOOKING
+    ) {
+      throw new Error('Число участников должно быть целым от 1 до 4.');
+    }
+
+    if (slot !== 'morning' && slot !== 'evening') {
+      throw new Error('Выберите утро или вечер.');
+    }
+
+    const input: BookingInput = {
+      name: name.trim(),
+      seats,
+      slot,
+    };
+
+    show('Создаём заявку…');
+
+    const created = await createBooking(input);
+
+    bookings = [...bookings, created];
+    render();
+    form.reset();
+
+    show('Заявка создана.');
+  } catch (error) {
+    show(`Не удалось создать заявку. ${reason(error)}`, true);
+  } finally {
+    setBusy(false);
+  }
 }
 
 // HW-Б4: отправить PATCH по событию booking-cancel и обновить карточку.
-async function cancel(_id: string): Promise<void> {
-  show('Отмена ещё не подключена. Требования — в assignment.md.', true);
+async function cancel(id: string): Promise<void> {
+  if (busy) return;
+
+  setBusy(true);
+  show('Отменяем заявку…');
+
+  try {
+    const updated = await cancelBooking(id);
+
+    bookings = bookings.map((booking) => {
+      if (booking.id === updated.id) {
+        return updated;
+      }
+
+      return booking;
+    });
+
+    render();
+    show('Заявка отменена.');
+  } catch (error) {
+    show(`Не удалось отменить заявку. ${reason(error)}`, true);
+  } finally {
+    setBusy(false);
+  }
 }
 
 form.addEventListener('submit', (event) => {
   event.preventDefault();
   if (!busy) void submitBooking();
 });
-list.addEventListener('booking-refresh', () => { void loadBookings(); });
+list.addEventListener('booking-cancel', (event) => {
+  if (!(event instanceof CustomEvent)) return;
+
+  const detail: unknown = event.detail;
+
+  if (
+    typeof detail !== 'object'
+    || detail === null
+    || !('id' in detail)
+    || typeof detail.id !== 'string'
+  ) {
+    return;
+  }
+
+  void cancel(detail.id);
+});
+
+list.addEventListener('booking-refresh', () => {
+  void loadBookings();
+});
 refresh.addEventListener('click', () => { void loadBookings(); });
 void loadBookings();
